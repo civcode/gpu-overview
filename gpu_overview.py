@@ -258,6 +258,11 @@ def collect(nvidia_file: Path | None, amd_file: Path | None,
             "discrete_gpu_count": len(physical),
             "dedicated_vram_used_mib": sum(g.vram_used_mib or 0 for g in physical),
             "dedicated_vram_total_mib": sum(g.vram_total_mib or 0 for g in physical),
+            # Sum over every device that reports a power reading; devices that
+            # report N/A contribute nothing and are counted separately.
+            "total_power_w": sum(g.power_w for g in gpus if g.power_w is not None),
+            "total_power_cap_w": sum(g.power_cap_w for g in gpus if g.power_cap_w is not None),
+            "power_reporting_gpu_count": sum(1 for g in gpus if g.power_w is not None),
         },
         "warnings": warnings,
     }
@@ -318,6 +323,21 @@ def draw(snapshot: dict) -> str:
         output.append(f"{g['label']:<5} {name:<27} {fmt_num(g['gpu_util_pct'], '%'):>5} "
                       f"{fmt_num(g['temperature_c'], '°C'):>6} {power:>11} "
                       f"{fmt_num(g['fan_pct'], '%'):>5}  {memory:<23} {percentage:>5}  {suffix}")
+
+    power_count = summary.get("power_reporting_gpu_count", 0)
+    power_total = summary.get("total_power_w")
+    power_cap = summary.get("total_power_cap_w")
+    output.append("")
+    if power_count and power_total is not None:
+        devices = f"{power_count} GPU" + ("s" if power_count > 1 else "")
+        line = f"TOTAL GPU POWER: {power_total:.0f} W across {devices}"
+        if power_cap:
+            line += (f"  [{bar(power_total, power_cap, 20)}]  "
+                     f"{power_total / power_cap * 100:.0f}% of {power_cap:.0f} W combined caps")
+        output.append(line)
+    else:
+        output.append("TOTAL GPU POWER: unavailable (no device reported a power reading)")
+
     output.extend(["", "GPU PROCESSES (VRAM reported per GPU)", "─" * 118])
     per_pid: dict[int, list[dict]] = defaultdict(list)
     for proc in snapshot["processes"]:
