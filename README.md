@@ -64,7 +64,7 @@ To test a layout where one vendor isn't available, use `--nvidia-file` or `--amd
 - **RAM used / total** and percent bar from the `top` physical-memory summary (excluding the `buff/cache` portion reported by `top`; RAM is separate from GPU VRAM).
 - GPU index is **vendor-qualified**, e.g. `NV0`, `AMD0`, `AMD1`.
 - Name, utilization, temperature, fan, power use / cap.
-- **TOTAL GPU POWER**: cumulative power draw summed across all devices that report a reading, with a bar and percentage against the combined power caps.
+- A `TOTAL` row below the device rows shows **cumulative GPU power draw** in the POWER column (`used/cap W`, e.g. `234/600W`), aligned under the per-GPU power values, with the share of the combined caps, e.g. `(39% of caps)`, starting in the FAN column.
 - Per-GPU memory used / total, relative utilization and bar chart.
 - Overall dedicated VRAM allocated, **excluding an integrated Radeon Graphics shared-memory pool**.
 - Processes grouped by PID, with per-device memory allocations. A `llama-server` PID appearing on three GPUs is grouped as one process.
@@ -77,7 +77,7 @@ To test a layout where one vendor isn't available, use `--nvidia-file` or `--amd
 - For locales with decimal commas, the application sets `LC_ALL=C` for command outputs so its parsers see decimal points.
 
 
-- The cumulative power line sums the per-device `power.draw` / `amd-smi` values captured in the same snapshot. A device that reports `N/A` contributes nothing and is not counted, so the total covers *N of M* GPUs and is not a whole-system (CPU + GPU) measurement. `--json` exposes `total_power_w`, `total_power_cap_w` and `power_reporting_gpu_count`.
+- The `TOTAL` power row sums the per-device `power.draw` / `amd-smi` values captured in the same snapshot. A device that reports `N/A` contributes nothing and is not counted, so the total covers *N of M* GPUs and is not a whole-system (CPU + GPU) measurement. `--json` exposes `total_power_w`, `total_power_cap_w` and `power_reporting_gpu_count`.
 - The displayed VRAM sum is an **accounting total** across discrete devices, *not* one memory pool. Actual model offload limits depend on the distribution of tensors/weights across GPUs.
 - NVIDIA's MiB and AMD's MB/GB columns are normalized to MiB using the byte-scale convention commonly used in CLI GPU reporting (`1 GB = 1024 MiB`). As tools evolve, confirm units for your installed release if byte-level accuracy is essential.
 - The snapshot process memory may not add up exactly to the GPU-level memory allocations; driver reservations, graphics workloads and accounting differ.

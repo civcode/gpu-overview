@@ -324,19 +324,20 @@ def draw(snapshot: dict) -> str:
                       f"{fmt_num(g['temperature_c'], '°C'):>6} {power:>11} "
                       f"{fmt_num(g['fan_pct'], '%'):>5}  {memory:<23} {percentage:>5}  {suffix}")
 
+    # Totals row: cumulative power draw in the same POWER column as each device.
     power_count = summary.get("power_reporting_gpu_count", 0)
     power_total = summary.get("total_power_w")
     power_cap = summary.get("total_power_cap_w")
-    output.append("")
     if power_count and power_total is not None:
-        devices = f"{power_count} GPU" + ("s" if power_count > 1 else "")
-        line = f"TOTAL GPU POWER: {power_total:.0f} W across {devices}"
-        if power_cap:
-            line += (f"  [{bar(power_total, power_cap, 20)}]  "
-                     f"{power_total / power_cap * 100:.0f}% of {power_cap:.0f} W combined caps")
-        output.append(line)
+        cell = f"{power_total:.0f}/{power_cap:.0f}W" if power_cap else f"{power_total:.0f}W"
+        # The share of the combined caps sits in the FAN column, i.e. it starts at the
+        # same character position as the per-device fan percentages.
+        note = f"({power_total / power_cap * 100:.0f}% of caps)" if power_cap else ""
+        row = f"{'TOTAL':<5} {'':<27} {'':>5} {'':>6} {cell:>11}"
+        output.append(row + (f"   {note}" if note else ""))
     else:
-        output.append("TOTAL GPU POWER: unavailable (no device reported a power reading)")
+        output.append(f"{'TOTAL':<5} {'':<27} {'':>5} {'':>6} {'—':>11} {'':>5}"
+                      f"  {'':<23} {'':>5}  no device reported a power reading")
 
     output.extend(["", "GPU PROCESSES (VRAM reported per GPU)", "─" * 118])
     per_pid: dict[int, list[dict]] = defaultdict(list)
