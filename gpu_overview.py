@@ -210,7 +210,7 @@ def run_command(command: list[str]) -> tuple[str, str | None]:
 
 
 def collect(nvidia_file: Path | None, amd_file: Path | None,
-            top_file: Path | None = None) -> dict:
+            top_file: Path | None = None, amd_temperature: str = "hotspot") -> dict:
     warnings: list[str] = []
     outputs: dict[str, str] = {}
     for vendor, fixture, command in (("NVIDIA", nvidia_file, ["nvidia-smi"]),
@@ -241,6 +241,27 @@ def collect(nvidia_file: Path | None, amd_file: Path | None,
 
     nvidia, nv_processes, nv_driver = parse_nvidia(outputs["NVIDIA"])
     amd, amd_processes, rocm = parse_amd(outputs["AMD"])
+    if amd_temperature == "edge" and amd:
+        # Never silently substitute hotspot values when edge readings are missing.
+        for gpu in amd:
+            gpu.temperature_c = None
+        if amd_file is not None:
+            warnings.append("AMD edge temperature unavailable with --amd-file")
+        else:
+            temperature_output, error = run_command(["amd-smi", "metric", "--temperature", "--json"])
+            if error:
+                warnings.append(error)
+            else:
+                try:
+                    data = json.loads(temperature_output)
+                    readings = {int(item["gpu"]): item.get("temperature", {}).get("edge")
+                                for item in data["gpu_data"]}
+                    for gpu in amd:
+                        reading = readings.get(gpu.index)
+                        if isinstance(reading, dict):
+                            gpu.temperature_c = num(reading.get("value"))
+                except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                    warnings.append(f"Could not parse AMD edge temperatures: {exc}")
     if outputs["NVIDIA"] and not nvidia:
         warnings.append("Could not parse NVIDIA GPU table (format may differ)")
     if outputs["AMD"] and not amd:
@@ -365,6 +386,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="JSON snapshot (JSON-lines in watch mode)")
     parser.add_argument("--nvidia-file", type=Path, help="read saved nvidia-smi output instead of running it")
     parser.add_argument("--amd-file", type=Path, help="read saved amd-smi output instead of running it")
+    parser.add_argument("--amd-temperature", choices=("hotspot", "edge"), default="hotspot",
+                        help="AMD temperature sensor (default: hotspot; edge requires live amd-smi)")
     parser.add_argument("--top-file", type=Path, help="read saved top output instead of running it")
     parser.add_argument("--demo", action="store_true", help="use included example from a mixed-GPU host")
     args = parser.parse_args(argv)
@@ -380,7 +403,7 @@ def main(argv: list[str] | None = None) -> int:
     count = 0
     try:
         while True:
-            snapshot = collect(args.nvidia_file, args.amd_file, args.top_file)
+            snapshot = collect(args.nvidia_file, args.amd_file, args.top_file, args.amd_temperature)
             if not snapshot["gpus"]:
                 print("No GPU data parsed. " + "; ".join(snapshot["warnings"]), file=sys.stderr)
                 return 1

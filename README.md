@@ -2,6 +2,43 @@
 
 A lightweight, dependency-free Linux command-line app that combines CPU and RAM data from `top` with `nvidia-smi` and `amd-smi` into a single view. Designed around **NVIDIA-SMI 580.178.04** and **AMD-SMI 27.1.0** output, as provided in the sample.
 
+## Example output
+
+A snapshot from a mixed NVIDIA and AMD system, using `--amd-temperature edge`:
+
+```text
+SYSTEM + GPU OVERVIEW  •  2026-12-18T21:16:57+01:00  •  4 GPU devices  •  NV 580.196.07 / ROCm 10.1.0
+═════════════════════════════════════════════════════════════════════════════════════════════════════
+SYSTEM (from top)
+CPU non-idle:                   11.4%  [===.....................]
+RAM used:      55.1 / 60.5 GiB  91.2%  [======================..]
+
+GPU MEMORY
+Dedicated VRAM allocated: 45.4 / 79.7 GiB  [===========.........]  57%
+(Combined allocations, not a single addressable memory pool)
+
+GPU   MODEL                        GPU%   TEMP       POWER   FAN  VRAM USED / TOTAL       VRAM%  MEMORY
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+NV0   NVIDIA GeForce RTX 4070 ...   25%   45°C     72/285W   30%  14.1 / 16.0 GiB           88%  [===========.]
+AMD0  Radeon AI PRO R9700          100%   72°C    276/300W   55%  31.3 / 31.9 GiB           98%  [============]
+AMD1  Radeon AI PRO R9700            2%   41°C     15/300W   25%  0.1 / 31.9 GiB             0%  [............]
+AMD2  AMD Radeon Graphics             —   50°C           —     —  0.0 / 30.2 GiB             0%  shared
+TOTAL                                             363/885W   (41% of caps)
+
+GPU PROCESSES (VRAM reported per GPU)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+4865    /usr/lib/xorg/Xorg
+         └─ NV0      0.00 GiB
+1152957 strata-vision-
+         └─ AMD0     1.30 GiB
+1152984 strata
+         └─ AMD0    29.00 GiB
+1152993 ...127/mixed/engine-front/strata
+         └─ NV0     14.06 GiB
+
+* AMD Radeon Graphics uses a shared-memory pool; excluded from dedicated VRAM totals.
+```
+
 ## Requirements
 
 - Linux, Python 3.10+.
@@ -20,6 +57,19 @@ Refresh the dashboard every two seconds:
 ```bash
 python3 gpu_overview.py --watch 2
 ```
+
+Show AMD edge temperatures instead of the default hotspot readings:
+
+```bash
+python3 gpu_overview.py --watch 2 --amd-temperature edge
+```
+
+AMD's hotspot (junction) is the hottest reported point on the GPU die. Edge is
+a separate sensor reading, not a calculated average, and is typically lower
+than hotspot. This option queries live `amd-smi metric --temperature --json`;
+edge readings are unavailable with `--amd-file` or `--demo` and appear as `—`
+when unsupported. NVIDIA temperatures are unchanged. The selected AMD reading
+is also used for `temperature_c` in JSON output.
 
 Show five snapshots then exit:
 
